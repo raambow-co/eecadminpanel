@@ -1,0 +1,535 @@
+import React, { useState, useEffect } from 'react';
+import {
+  LayoutDashboard,
+  Users,
+  Calendar,
+  MessageSquare,
+  Building2,
+  LogOut,
+  RefreshCw,
+  ExternalLink,
+  Menu,
+  X,
+} from 'lucide-react';
+import { signOut } from 'firebase/auth';
+import {
+  auth,
+  fetchCollectionSafe,
+  addDocumentSafe,
+  upsertMemberByEmailSafe,
+  updateDocumentSafe,
+  deleteDocumentSafe,
+} from './lib/firebase';
+import {
+  INITIAL_MEMBERS,
+  INITIAL_EVENTS,
+  INITIAL_ATTENDEES,
+  INITIAL_INQUIRIES,
+  INITIAL_BUSINESSES,
+  MemberRecord,
+  MemberStatus,
+  AdminEvent,
+  EventAttendee,
+  InquiryRecord,
+  InquiryStatus,
+  AdminBusiness,
+} from './data/adminData';
+import { AdminLogin } from './components/AdminLogin';
+import { OverviewView } from './components/OverviewView';
+import { MembersView } from './components/MembersView';
+import { EventsView } from './components/EventsView';
+import { InquiriesView } from './components/InquiriesView';
+import { BusinessesView } from './components/BusinessesView';
+
+type AdminTab = 'overview' | 'members' | 'events' | 'inquiries' | 'businesses';
+
+const ADMIN_SESSION_KEY = 'eec_admin_session';
+
+export const App: React.FC = () => {
+  const [adminUser, setAdminUser] = useState<{ email: string; name: string } | null>(() => {
+    try {
+      const saved = localStorage.getItem(ADMIN_SESSION_KEY);
+      return saved ? (JSON.parse(saved) as { email: string; name: string }) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [planEventTrigger, setPlanEventTrigger] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  const [members, setMembers] = useState<MemberRecord[]>(INITIAL_MEMBERS);
+  const [events, setEvents] = useState<AdminEvent[]>(INITIAL_EVENTS);
+  const [attendees, setAttendees] = useState<EventAttendee[]>(INITIAL_ATTENDEES);
+  const [inquiries, setInquiries] = useState<InquiryRecord[]>(INITIAL_INQUIRIES);
+  const [businesses, setBusinesses] = useState<AdminBusiness[]>(INITIAL_BUSINESSES);
+
+  const syncFromFirebase = async () => {
+    setSyncing(true);
+    try {
+      const [remoteMembers, remoteRegs, remoteMembership, remoteCalls, remoteBizInq] =
+        await Promise.all([
+          fetchCollectionSafe<{
+            name?: string;
+            email?: string;
+            phone?: string;
+            company?: string;
+            role?: string;
+            source?: string;
+            status?: MemberStatus;
+            joinedDate?: string;
+            eventsAttended?: number;
+            notes?: string;
+          }>('members'),
+          fetchCollectionSafe<{
+            email?: string;
+            name?: string;
+            phone?: string;
+            eventId?: string;
+            eventTitle?: string;
+            checkedIn?: boolean;
+          }>('event_registrations'),
+          fetchCollectionSafe<{
+            name?: string;
+            email?: string;
+            company?: string;
+            budget?: string;
+            message?: string;
+            type?: string;
+          }>('membership_inquiries'),
+          fetchCollectionSafe<{
+            name?: string;
+            email?: string;
+            notes?: string;
+            slotDay?: string;
+            slotTime?: string;
+          }>('call_bookings'),
+          fetchCollectionSafe<{
+            businessName?: string;
+            name?: string;
+            email?: string;
+            message?: string;
+          }>('business_inquiries'),
+        ]);
+
+      if (remoteMembers.length > 0) {
+        const mappedMembers: MemberRecord[] = remoteMembers.map((m) => ({
+          id: m.id,
+          name: m.name || 'EEC User',
+          email: m.email || '',
+          phone: m.phone || '',
+          company: m.company || 'EEC Community',
+          role: m.role || 'Member',
+          source: (m.source as MemberRecord['source']) || 'Direct Website',
+          status: m.status || 'Visitor',
+          joinedDate: m.joinedDate || new Date().toISOString().slice(0, 10),
+          eventsAttended: m.eventsAttended ?? 0,
+          notes: m.notes || '',
+        }));
+        setMembers((prev) => {
+          const remoteEmails = new Set(mappedMembers.map((rm) => rm.email.toLowerCase()));
+          return [
+            ...mappedMembers,
+            ...prev.filter((p) => !remoteEmails.has(p.email.toLowerCase())),
+          ];
+        });
+      }
+
+      if (remoteRegs.length > 0) {
+        const mappedRegs: EventAttendee[] = remoteRegs.map((r) => ({
+          id: `fb-${r.id}`,
+          eventId: r.eventId || 'evt-networking-mixer',
+          eventTitle: r.eventTitle || 'EEC Event',
+          name: r.name || 'EEC Member',
+          email: r.email || '',
+          phone: r.phone || '',
+          source: 'Direct Website',
+          checkedIn: Boolean(r.checkedIn),
+          registeredAt: new Date().toISOString().slice(0, 10),
+        }));
+        setAttendees((prev) => {
+          const existingIds = new Set(prev.map((p) => p.id));
+          return [...mappedRegs.filter((m) => !existingIds.has(m.id)), ...prev];
+        });
+      }
+
+      const combinedInq: InquiryRecord[] = [
+        ...remoteMembership.map((m) => ({
+          id: `fb-m-${m.id}`,
+          type: (m.type === 'newsletter' ? 'Newsletter' : 'Membership') as InquiryRecord['type'],
+          name: m.name || m.email || 'Subscriber',
+          email: m.email || '',
+          companyOrTarget: m.company || m.budget || 'EEC Website',
+          detail: m.message || 'Subscribed to EEC Meetup Updates',
+          status: 'New' as InquiryStatus,
+          date: new Date().toISOString().slice(0, 10),
+        })),
+        ...remoteCalls.map((c) => ({
+          id: `fb-c-${c.id}`,
+          type: 'Call Booking' as const,
+          name: c.name || 'Caller',
+          email: c.email || '',
+          companyOrTarget: `${c.slotDay || ''} · ${c.slotTime || ''}`,
+          detail: c.notes || 'Requested 30-Min Intro Call',
+          status: 'Scheduled' as InquiryStatus,
+          date: new Date().toISOString().slice(0, 10),
+        })),
+        ...remoteBizInq.map((b) => ({
+          id: `fb-b-${b.id}`,
+          type: 'Business Card' as const,
+          name: b.name || 'Lead',
+          email: b.email || '',
+          companyOrTarget: b.businessName || 'Member Business',
+          detail: b.message || '',
+          status: 'New' as InquiryStatus,
+          date: new Date().toISOString().slice(0, 10),
+        })),
+      ];
+
+      if (combinedInq.length > 0) {
+        setInquiries((prev) => {
+          const existingIds = new Set(prev.map((p) => p.id));
+          return [...combinedInq.filter((i) => !existingIds.has(i.id)), ...prev];
+        });
+      }
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (adminUser) {
+      void syncFromFirebase();
+    }
+  }, [adminUser]);
+
+  const handleLogin = (email: string, name: string) => {
+    const session = { email, name };
+    setAdminUser(session);
+    try {
+      localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleLogout = () => {
+    void signOut(auth).catch(() => {});
+    setAdminUser(null);
+    try {
+      localStorage.removeItem(ADMIN_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
+  if (!adminUser) {
+    return <AdminLogin onSuccess={handleLogin} />;
+  }
+
+  const navItems: { id: AdminTab; label: string; icon: React.ReactNode; badge?: number }[] = [
+    { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: 'members', label: 'Members CRM', icon: <Users className="w-4 h-4" />, badge: members.length },
+    { id: 'events', label: 'Event Planner', icon: <Calendar className="w-4 h-4" />, badge: events.length },
+    {
+      id: 'inquiries',
+      label: 'Inquiries & Calls',
+      icon: <MessageSquare className="w-4 h-4" />,
+      badge: inquiries.filter((i) => i.status === 'New').length || undefined,
+    },
+    { id: 'businesses', label: 'Businesses', icon: <Building2 className="w-4 h-4" />, badge: businesses.length },
+  ];
+
+  return (
+    <div className="min-h-screen flex bg-[#F6F7F9]">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex flex-col w-64 bg-white border-r border-gray-200/90 p-5 justify-between shrink-0">
+        <div>
+          <div className="flex items-center justify-between px-1 pb-5 border-b border-gray-100">
+            <img
+              src="/eec-logo.png"
+              alt="EEC Admin"
+              className="h-12 w-auto object-contain"
+            />
+            <span className="text-[10.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-[#1D63ED]">
+              Admin
+            </span>
+          </div>
+
+          <nav className="mt-6 space-y-1.5">
+            {navItems.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#141518] text-white'
+                      : 'text-[#4B5563] hover:bg-gray-100 hover:text-[#111827]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && (
+                    <span
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                        active ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="pt-4 border-t border-gray-100 space-y-3">
+          <a
+            href="https://eec-web-9dc10.web.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#FAFAFB] border border-gray-200/80 text-[12.5px] font-semibold text-[#374151] hover:text-[#111827]"
+          >
+            <span>Live EEC Website</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+
+          <div className="flex items-center justify-between px-1">
+            <div className="min-w-0">
+              <div className="text-[12.5px] font-bold text-[#141518] truncate">
+                {adminUser.name}
+              </div>
+              <div className="text-[11px] text-[#6B7280] truncate">
+                {adminUser.email}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Sign out"
+              className="p-2 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-gray-200/80 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen((p) => !p)}
+              className="lg:hidden p-2 rounded-xl border border-gray-200 text-gray-700 cursor-pointer"
+              aria-label="Toggle menu"
+            >
+              {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span className="text-[12.5px] font-semibold text-[#374151]">
+                Firebase Project: <strong className="text-[#141518]">eec-web-9dc10</strong>
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => void syncFromFirebase()}
+              disabled={syncing}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#FAFAFB] hover:bg-gray-100 border border-gray-200 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#374151] cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+              <span>{syncing ? 'Syncing...' : 'Sync Live Data'}</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Mobile Nav Drawer */}
+        {mobileNavOpen && (
+          <div className="lg:hidden bg-white border-b border-gray-200 p-3 space-y-1">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setMobileNavOpen(false);
+                }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] font-semibold ${
+                  activeTab === item.id ? 'bg-[#141518] text-white' : 'text-[#4B5563]'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  {item.icon}
+                  <span>{item.label}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Active View */}
+        <main className="flex-1 p-4 sm:p-8 max-w-[1400px] w-full mx-auto">
+          {activeTab === 'overview' && (
+            <OverviewView
+              members={members}
+              events={events}
+              attendees={attendees}
+              inquiries={inquiries}
+              onNavigate={(tab) => setActiveTab(tab)}
+              onPlanEvent={() => {
+                setActiveTab('events');
+                setPlanEventTrigger(true);
+              }}
+            />
+          )}
+
+          {activeTab === 'members' && (
+            <MembersView
+              members={members}
+              onAddMember={(m) => {
+                const newId = m.email.toLowerCase().replace(/[^a-z0-9]/g, '_');
+                setMembers((prev) => [{ id: newId, ...m }, ...prev]);
+                void upsertMemberByEmailSafe(m.email, m as unknown as Record<string, unknown>);
+              }}
+              onUpdateStatus={(id, status: MemberStatus) => {
+                const target = members.find((m) => m.id === id);
+                setMembers((prev) =>
+                  prev.map((m) => (m.id === id ? { ...m, status } : m))
+                );
+                if (target?.email) {
+                  void upsertMemberByEmailSafe(target.email, {
+                    name: target.name,
+                    email: target.email,
+                    phone: target.phone,
+                    company: target.company,
+                    role: target.role,
+                    source: target.source,
+                    status,
+                  });
+                } else {
+                  void updateDocumentSafe('members', id, { status });
+                }
+              }}
+              onDeleteMember={(id) => {
+                setMembers((prev) => prev.filter((m) => m.id !== id));
+                void deleteDocumentSafe('members', id);
+              }}
+            />
+          )}
+
+          {activeTab === 'events' && (
+            <EventsView
+              events={events}
+              attendees={attendees}
+              openPlannerTrigger={planEventTrigger}
+              onConsumePlannerTrigger={() => setPlanEventTrigger(false)}
+              onCreateEvent={(evt) => {
+                const newId = `evt-${Date.now()}`;
+                setEvents((prev) => [{ id: newId, ...evt }, ...prev]);
+                void addDocumentSafe('events', evt as unknown as Record<string, unknown>);
+              }}
+              onUpdateEvent={(id, updates) => {
+                setEvents((prev) =>
+                  prev.map((e) => (e.id === id ? { ...e, ...updates } : e))
+                );
+                void updateDocumentSafe('events', id, updates as Record<string, unknown>);
+              }}
+              onDeleteEvent={(id) => {
+                setEvents((prev) => prev.filter((e) => e.id !== id));
+                void deleteDocumentSafe('events', id);
+              }}
+              onToggleCheckIn={(attId) => {
+                const target = attendees.find((a) => a.id === attId);
+                const nextChecked = target ? !target.checkedIn : true;
+                setAttendees((prev) =>
+                  prev.map((a) =>
+                    a.id === attId ? { ...a, checkedIn: nextChecked } : a
+                  )
+                );
+                if (attId.startsWith('fb-')) {
+                  void updateDocumentSafe('event_registrations', attId.slice(3), {
+                    checkedIn: nextChecked,
+                  });
+                }
+              }}
+            />
+          )}
+
+          {activeTab === 'inquiries' && (
+            <InquiriesView
+              inquiries={inquiries}
+              onUpdateStatus={(id, status) => {
+                setInquiries((prev) =>
+                  prev.map((i) => (i.id === id ? { ...i, status } : i))
+                );
+                if (id.startsWith('fb-m-')) {
+                  void updateDocumentSafe('membership_inquiries', id.slice(5), { status });
+                } else if (id.startsWith('fb-c-')) {
+                  void updateDocumentSafe('call_bookings', id.slice(5), { status });
+                } else if (id.startsWith('fb-b-')) {
+                  void updateDocumentSafe('business_inquiries', id.slice(5), { status });
+                }
+              }}
+              onConvertToMember={(inq) => {
+                const newMember = {
+                  name: inq.name,
+                  email: inq.email,
+                  phone: '+91 98480 00000',
+                  company: inq.companyOrTarget,
+                  role: 'Founder',
+                  source: 'Direct Website' as const,
+                  status: 'Active' as const,
+                  joinedDate: new Date().toISOString().slice(0, 10),
+                  eventsAttended: 0,
+                  notes: `Converted from ${inq.type}: ${inq.detail}`,
+                };
+                const newId = inq.email.toLowerCase().replace(/[^a-z0-9]/g, '_');
+                setMembers((prev) => [{ id: newId, ...newMember }, ...prev]);
+                void upsertMemberByEmailSafe(inq.email, newMember);
+                setInquiries((prev) =>
+                  prev.map((i) => (i.id === inq.id ? { ...i, status: 'Archived' } : i))
+                );
+                setActiveTab('members');
+              }}
+            />
+          )}
+
+          {activeTab === 'businesses' && (
+            <BusinessesView
+              businesses={businesses}
+              onToggleFeatured={(id) => {
+                setBusinesses((prev) =>
+                  prev.map((b) =>
+                    b.id === id ? { ...b, featured: !b.featured } : b
+                  )
+                );
+              }}
+              onAddBusiness={(biz) => {
+                setBusinesses((prev) => [
+                  { id: `brand-${Date.now()}`, inquiriesCount: 0, ...biz },
+                  ...prev,
+                ]);
+              }}
+            />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default App;

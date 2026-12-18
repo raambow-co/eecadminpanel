@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #F6F7F9;
+    color: #111827;
+  }
+}
+
+.card-surface {
+  background-color: #ffffff;
+  border: 1px solid rgba(229, 231, 235, 0.9);
+  box-shadow:
+    0 1px 3px rgba(17, 24, 39, 0.04),
+    0 8px 24px -8px rgba(17, 24, 39, 0.05);
+}
+
+.dark-card-surface {
+  background: linear-gradient(145deg, #141518 0%, #1d2026 100%);
+  box-shadow: 0 16px 36px -10px rgba(17, 24, 39, 0.3);
+}
