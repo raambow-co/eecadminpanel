@@ -315,6 +315,107 @@ export const EventsView: React.FC<EventsViewProps> = ({
         )}
       </div>
 
+      {/* All Live Event Registrations Table (Always visible even if event doc isn't created yet) */}
+      <div className="card-surface rounded-2xl sm:rounded-3xl overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-[17px] sm:text-[18px] font-extrabold text-[#141518]">
+              All Live Event Registrations ({attendees.length})
+            </h3>
+            <p className="text-[12.5px] text-[#52525B] mt-0.5">
+              Every registration synced from Firestore appears here immediately — no data is ever hidden or deleted.
+            </p>
+          </div>
+          {attendees.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                exportRosterCsv(
+                  {
+                    id: 'all-eec-registrations',
+                    title: 'All Registrations',
+                    category: '',
+                    date: '',
+                    time: '',
+                    venue: '',
+                    capacity: 0,
+                    speaker: '',
+                    status: 'Published',
+                    description: '',
+                    agenda: [],
+                  },
+                  attendees
+                )
+              }
+              className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-3.5 py-1.5 text-[12px] font-semibold text-[#374151] hover:bg-gray-50 cursor-pointer self-start sm:self-auto"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export All CSV</span>
+            </button>
+          )}
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[#FAFAFB] border-b border-gray-200/80 text-[11px] font-bold uppercase tracking-wider text-[#6B7280]">
+                <th className="py-3 px-5">Attendee</th>
+                <th className="py-3 px-4">Phone</th>
+                <th className="py-3 px-4">Category</th>
+                <th className="py-3 px-4">Event</th>
+                <th className="py-3 px-4">Date</th>
+                <th className="py-3 px-5 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 text-[13px]">
+              {attendees.map((att) => (
+                <tr key={att.id} className="hover:bg-[#FAFAFB]">
+                  <td className="py-3.5 px-5">
+                    <div className="font-bold text-[#141518]">{att.name}</div>
+                    <div className="text-[12px] text-[#6B7280]">{att.email}</div>
+                  </td>
+                  <td className="py-3.5 px-4 text-[#374151] whitespace-nowrap">
+                    {att.phone || '—'}
+                  </td>
+                  <td className="py-3.5 px-4">
+                    <span className="inline-flex items-center rounded-full bg-blue-50 text-[#1D63ED] px-2.5 py-0.5 text-[11.5px] font-semibold whitespace-nowrap">
+                      {att.category || 'Entrepreneur'}
+                    </span>
+                  </td>
+                  <td className="py-3.5 px-4 font-semibold text-[#374151]">
+                    {att.eventTitle || att.eventId || 'EEC Event'}
+                  </td>
+                  <td className="py-3.5 px-4 text-[#6B7280] whitespace-nowrap">
+                    {att.registeredAt}
+                  </td>
+                  <td className="py-3.5 px-5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => onToggleCheckIn(att.id)}
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11.5px] font-semibold cursor-pointer ${
+                        att.checkedIn
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-gray-100 hover:bg-gray-200 text-[#374151]'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-3 h-3" />
+                      <span>{att.checkedIn ? 'Checked In' : 'Check In'}</span>
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {attendees.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-[13.5px] text-[#6B7280]">
+                    No event registrations synced yet. Sign in with Google Admin and click &ldquo;Sync Live Data&rdquo;.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       {/* Create / Edit Event Modal */}
       {plannerOpen && (
         <div

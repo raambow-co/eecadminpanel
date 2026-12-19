@@ -126,9 +126,12 @@ export const App: React.FC = () => {
           email?: string;
           name?: string;
           phone?: string;
+          category?: string;
+          company?: string;
           eventId?: string;
           eventTitle?: string;
           checkedIn?: boolean;
+          registeredAt?: string;
         }>('event_registrations'),
         fetchCollectionSafe<{
           name?: string;
@@ -226,9 +229,11 @@ export const App: React.FC = () => {
           name: r.name || 'EEC Member',
           email: r.email || '',
           phone: r.phone || '',
+          category: r.category || '',
+          company: r.company || '',
           source: 'Direct Website',
           checkedIn: Boolean(r.checkedIn),
-          registeredAt: new Date().toISOString().slice(0, 10),
+          registeredAt: r.registeredAt || new Date().toISOString().slice(0, 10),
         }))
       );
 

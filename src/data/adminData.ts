@@ -47,6 +47,8 @@ export interface EventAttendee {
   name: string;
   email: string;
   phone: string;
+  category?: string;
+  company?: string;
   source: AcquisitionSource;
   checkedIn: boolean;
   registeredAt: string;
