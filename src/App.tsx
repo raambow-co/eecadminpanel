@@ -29,6 +29,7 @@ import {
   InquiryStatus,
   AdminBusiness,
   EventStatus,
+  EventAccessLevel,
 } from './data/adminData';
 const AdminLogin = lazy(() =>
   import('./components/AdminLogin').then((m) => ({ default: m.AdminLogin }))
@@ -99,6 +100,7 @@ export const App: React.FC = () => {
           name?: string;
           email?: string;
           phone?: string;
+          photoURL?: string;
           company?: string;
           role?: string;
           source?: string;
@@ -110,6 +112,7 @@ export const App: React.FC = () => {
         fetchCollectionSafe<{
           title?: string;
           category?: string;
+          accessLevel?: EventAccessLevel;
           date?: string;
           time?: string;
           venue?: string;
@@ -164,26 +167,46 @@ export const App: React.FC = () => {
       ]);
 
       setMembers(
-        remoteMembers.map((m) => ({
-          id: m.id,
-          name: m.name || 'EEC User',
-          email: m.email || '',
-          phone: m.phone || '',
-          company: m.company || 'EEC Community',
-          role: m.role || 'Member',
-          source: (m.source as MemberRecord['source']) || 'Direct Website',
-          status: m.status || 'Visitor',
-          joinedDate: m.joinedDate || new Date().toISOString().slice(0, 10),
-          eventsAttended: m.eventsAttended ?? 0,
-          notes: m.notes || '',
-        }))
+        remoteMembers.map((m) => {
+          const rawStatus = String(m.status || '').trim().toLowerCase();
+          const normalizedStatus: MemberStatus =
+            rawStatus === 'active' || rawStatus === 'official'
+              ? 'Active'
+              : rawStatus === 'mentor'
+              ? 'Mentor'
+              : rawStatus === 'pending'
+              ? 'Pending'
+              : 'Visitor';
+
+          return {
+            id: m.id,
+            name: m.name || 'EEC Guest',
+            email: m.email || '',
+            phone: m.phone || '',
+            photoURL: m.photoURL,
+            company: m.company || (normalizedStatus === 'Visitor' ? 'Website Visitor' : 'EEC Community'),
+            role: m.role || (normalizedStatus === 'Visitor' ? 'First-Time Guest' : 'EEC Member'),
+            source: (m.source as MemberRecord['source']) || 'Direct Website',
+            status: normalizedStatus,
+            joinedDate: m.joinedDate || new Date().toISOString().slice(0, 10),
+            eventsAttended: m.eventsAttended ?? 0,
+            notes: m.notes || '',
+          };
+        })
       );
 
       setEvents(
         remoteEvents.map((e) => ({
           id: e.id,
           title: e.title || 'EEC Event',
-          category: e.category || 'Business Networking',
+          category: e.category || 'Open Community Meet',
+          accessLevel: e.accessLevel || (
+            e.category?.toLowerCase().includes('core')
+              ? 'core'
+              : e.category?.toLowerCase().includes('official')
+              ? 'member'
+              : 'open'
+          ),
           date: e.date || new Date().toISOString().slice(0, 10),
           time: e.time || '',
           venue: e.venue || 'Eluru',

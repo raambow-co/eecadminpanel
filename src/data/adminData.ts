@@ -12,6 +12,7 @@ export interface MemberRecord {
   name: string;
   email: string;
   phone: string;
+  photoURL?: string;
   company: string;
   role: string;
   source: AcquisitionSource;
@@ -22,11 +23,13 @@ export interface MemberRecord {
 }
 
 export type EventStatus = 'Published' | 'Draft' | 'Completed' | 'Cancelled';
+export type EventAccessLevel = 'open' | 'member' | 'core';
 
 export interface AdminEvent {
   id: string;
   title: string;
   category: string;
+  accessLevel?: EventAccessLevel;
   date: string;
   time: string;
   venue: string;

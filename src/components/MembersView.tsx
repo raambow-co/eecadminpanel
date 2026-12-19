@@ -34,6 +34,32 @@ const SOURCES: ('All' | AcquisitionSource)[] = [
 
 const STATUSES: ('All' | MemberStatus)[] = ['All', 'Active', 'Mentor', 'Pending', 'Visitor'];
 
+const STATUS_META: Record<
+  MemberStatus,
+  { shortLabel: string; badgeLabel: string; badgeClass: string }
+> = {
+  Active: {
+    shortLabel: 'Official Member',
+    badgeLabel: '✓ Official EEC Member',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80',
+  },
+  Mentor: {
+    shortLabel: 'EEC Mentor',
+    badgeLabel: '★ EEC Mentor',
+    badgeClass: 'bg-violet-50 text-violet-700 border border-violet-200/80',
+  },
+  Pending: {
+    shortLabel: 'Pending',
+    badgeLabel: 'Registered · Pending',
+    badgeClass: 'bg-blue-50 text-[#1D63ED] border border-blue-200/80',
+  },
+  Visitor: {
+    shortLabel: 'First-Time Guest',
+    badgeLabel: 'First-Time Guest · Visitor',
+    badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200/80',
+  },
+};
+
 export const MembersView: React.FC<MembersViewProps> = ({
   members,
   onAddMember,
@@ -55,6 +81,20 @@ export const MembersView: React.FC<MembersViewProps> = ({
   const [newSource, setNewSource] = useState<AcquisitionSource>('Founder Referral');
   const [newStatus, setNewStatus] = useState<MemberStatus>('Active');
   const [newNotes, setNewNotes] = useState('');
+
+  const tierCounts = useMemo(() => {
+    let official = 0;
+    let mentor = 0;
+    let pending = 0;
+    let visitor = 0;
+    for (const m of members) {
+      if (m.status === 'Active') official += 1;
+      else if (m.status === 'Mentor') mentor += 1;
+      else if (m.status === 'Pending') pending += 1;
+      else visitor += 1;
+    }
+    return { official, mentor, pending, visitor };
+  }, [members]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -146,6 +186,65 @@ export const MembersView: React.FC<MembersViewProps> = ({
         </div>
       </div>
 
+      {/* Tier Breakdown Strip: Official Members vs First-Time Guests / Visitors */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => setStatusFilter(statusFilter === 'Active' ? 'All' : 'Active')}
+          className={`card-surface rounded-2xl p-3.5 sm:p-4 text-left transition-all cursor-pointer ${
+            statusFilter === 'Active' ? 'ring-2 ring-emerald-500 border-emerald-300' : 'hover:border-gray-300'
+          }`}
+        >
+          <div className="text-[11.5px] font-semibold text-emerald-700">Official EEC Members</div>
+          <div className="mt-1 text-[22px] sm:text-[26px] font-extrabold text-[#141518] leading-none">
+            {tierCounts.official}
+          </div>
+          <div className="mt-1 text-[11px] text-[#6B7280]">Verified club members</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter(statusFilter === 'Visitor' ? 'All' : 'Visitor')}
+          className={`card-surface rounded-2xl p-3.5 sm:p-4 text-left transition-all cursor-pointer ${
+            statusFilter === 'Visitor' ? 'ring-2 ring-amber-500 border-amber-300' : 'hover:border-gray-300'
+          }`}
+        >
+          <div className="text-[11.5px] font-semibold text-amber-800">First-Time Guests / Visitors</div>
+          <div className="mt-1 text-[22px] sm:text-[26px] font-extrabold text-[#141518] leading-none">
+            {tierCounts.visitor}
+          </div>
+          <div className="mt-1 text-[11px] text-[#6B7280]">Just logged in · 0 events</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter(statusFilter === 'Pending' ? 'All' : 'Pending')}
+          className={`card-surface rounded-2xl p-3.5 sm:p-4 text-left transition-all cursor-pointer ${
+            statusFilter === 'Pending' ? 'ring-2 ring-[#1D63ED] border-blue-300' : 'hover:border-gray-300'
+          }`}
+        >
+          <div className="text-[11.5px] font-semibold text-[#1D63ED]">Pending Approval</div>
+          <div className="mt-1 text-[22px] sm:text-[26px] font-extrabold text-[#141518] leading-none">
+            {tierCounts.pending}
+          </div>
+          <div className="mt-1 text-[11px] text-[#6B7280]">Awaiting recognition</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter(statusFilter === 'Mentor' ? 'All' : 'Mentor')}
+          className={`card-surface rounded-2xl p-3.5 sm:p-4 text-left transition-all cursor-pointer ${
+            statusFilter === 'Mentor' ? 'ring-2 ring-violet-500 border-violet-300' : 'hover:border-gray-300'
+          }`}
+        >
+          <div className="text-[11.5px] font-semibold text-violet-700">EEC Mentors</div>
+          <div className="mt-1 text-[22px] sm:text-[26px] font-extrabold text-[#141518] leading-none">
+            {tierCounts.mentor}
+          </div>
+          <div className="mt-1 text-[11px] text-[#6B7280]">Advisory &amp; speakers</div>
+        </button>
+      </div>
+
       {/* Filters Bar */}
       <div className="card-surface rounded-2xl p-3.5 sm:p-4 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
         <div className="relative flex-1 lg:max-w-md">
@@ -185,7 +284,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                     : 'text-[#52525B] hover:text-[#111827]'
                 }`}
               >
-                {st}
+                {st === 'All' ? 'All' : STATUS_META[st].shortLabel}
               </button>
             ))}
           </div>
@@ -206,23 +305,9 @@ export const MembersView: React.FC<MembersViewProps> = ({
                 <div className="text-[12px] text-[#6B7280] truncate">{m.email}</div>
               </div>
               <span
-                className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                  m.status === 'Active'
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : m.status === 'Mentor'
-                    ? 'bg-violet-50 text-violet-700'
-                    : m.status === 'Pending'
-                    ? 'bg-blue-50 text-[#1D63ED]'
-                    : 'bg-amber-50 text-amber-800'
-                }`}
+                className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_META[m.status].badgeClass}`}
               >
-                {m.status === 'Active'
-                  ? '✓ Official'
-                  : m.status === 'Mentor'
-                  ? '★ Mentor'
-                  : m.status === 'Pending'
-                  ? 'Pending'
-                  : 'Visitor'}
+                {STATUS_META[m.status].badgeLabel}
               </span>
             </div>
 
@@ -311,23 +396,9 @@ export const MembersView: React.FC<MembersViewProps> = ({
                   </td>
                   <td className="py-4 px-4">
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
-                        m.status === 'Active'
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : m.status === 'Mentor'
-                          ? 'bg-violet-50 text-violet-700'
-                          : m.status === 'Pending'
-                          ? 'bg-blue-50 text-[#1D63ED]'
-                          : 'bg-amber-50 text-amber-800'
-                      }`}
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${STATUS_META[m.status].badgeClass}`}
                     >
-                      {m.status === 'Active'
-                        ? '✓ Official Member'
-                        : m.status === 'Mentor'
-                        ? '★ EEC Mentor'
-                        : m.status === 'Pending'
-                        ? 'Registered · Pending'
-                        : 'Logged In · 0 Events'}
+                      {STATUS_META[m.status].badgeLabel}
                     </span>
                   </td>
                   <td className="py-4 px-4 font-semibold text-[#374151]">
@@ -445,7 +516,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                         : 'bg-gray-100 text-[#374151] hover:bg-gray-200'
                     }`}
                   >
-                    {st}
+                    {STATUS_META[st].shortLabel}
                   </button>
                 ))}
               </div>
@@ -532,9 +603,10 @@ export const MembersView: React.FC<MembersViewProps> = ({
                   onChange={(e) => setNewStatus(e.target.value as MemberStatus)}
                   className="rounded-xl border border-gray-200 bg-[#FAFAFB] px-3 py-2 text-[13px] focus:border-[#1D63ED] focus:outline-none"
                 >
-                  <option value="Active">Active</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Mentor">Mentor</option>
+                  <option value="Active">Official EEC Member</option>
+                  <option value="Pending">Registered · Pending</option>
+                  <option value="Mentor">EEC Mentor</option>
+                  <option value="Visitor">First-Time Guest / Visitor</option>
                 </select>
               </div>
               <textarea

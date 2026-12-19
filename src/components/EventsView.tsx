@@ -10,9 +10,10 @@ import {
   X,
   Download,
   UserCheck,
+  Lock,
   Edit3,
 } from 'lucide-react';
-import { AdminEvent, EventAttendee, EventStatus } from '../data/adminData';
+import { AdminEvent, EventAttendee, EventStatus, EventAccessLevel } from '../data/adminData';
 
 interface EventsViewProps {
   events: AdminEvent[];
@@ -41,9 +42,10 @@ export const EventsView: React.FC<EventsViewProps> = ({
 
   // Planner Form State
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('Business Networking');
-  const [date, setDate] = useState('2027-01-10');
-  const [time, setTime] = useState('5:30 PM – 8:00 PM IST');
+  const [category, setCategory] = useState('Open Community Meet');
+  const [accessLevel, setAccessLevel] = useState<EventAccessLevel>('open');
+  const [date, setDate] = useState('2026-12-20');
+  const [time, setTime] = useState('8:00 AM – 9:30 AM IST');
   const [venue, setVenue] = useState('EEC Chapter Hub, Eluru');
   const [capacity, setCapacity] = useState(40);
   const [speaker, setSpeaker] = useState('');
@@ -61,9 +63,10 @@ export const EventsView: React.FC<EventsViewProps> = ({
   function openNewPlanner() {
     setEditingEvent(null);
     setTitle('');
-    setCategory('Business Networking');
-    setDate('2027-01-10');
-    setTime('5:30 PM – 8:00 PM IST');
+    setCategory('Open Community Meet');
+    setAccessLevel('open');
+    setDate('2026-12-20');
+    setTime('8:00 AM – 9:30 AM IST');
     setVenue('EEC Chapter Hub, Eluru');
     setCapacity(40);
     setSpeaker('');
@@ -77,6 +80,7 @@ export const EventsView: React.FC<EventsViewProps> = ({
     setEditingEvent(evt);
     setTitle(evt.title);
     setCategory(evt.category);
+    setAccessLevel(evt.accessLevel || 'open');
     setDate(evt.date);
     setTime(evt.time);
     setVenue(evt.venue);
@@ -100,6 +104,7 @@ export const EventsView: React.FC<EventsViewProps> = ({
       onUpdateEvent(editingEvent.id, {
         title: title.trim(),
         category,
+        accessLevel,
         date,
         time,
         venue,
@@ -113,6 +118,7 @@ export const EventsView: React.FC<EventsViewProps> = ({
       onCreateEvent({
         title: title.trim(),
         category,
+        accessLevel,
         date,
         time,
         venue,
@@ -191,8 +197,17 @@ export const EventsView: React.FC<EventsViewProps> = ({
             <div key={evt.id} className="card-surface rounded-2xl sm:rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-blue-50 text-[#1D63ED]">
-                    {evt.category}
+                  <span
+                    className={`inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full ${
+                      evt.accessLevel === 'core'
+                        ? 'bg-rose-50 text-rose-700'
+                        : evt.accessLevel === 'member'
+                        ? 'bg-amber-50 text-amber-800'
+                        : 'bg-blue-50 text-[#1D63ED]'
+                    }`}
+                  >
+                    {evt.accessLevel && evt.accessLevel !== 'open' && <Lock className="w-3 h-3" />}
+                    <span>{evt.category}</span>
                   </span>
 
                   <div className="flex items-center gap-2">
@@ -344,9 +359,18 @@ export const EventsView: React.FC<EventsViewProps> = ({
                   </label>
                   <select
                     value={category}
-                    onChange={(e) => setCategory(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCategory(val);
+                      if (val === 'Core Team Only') setAccessLevel('core');
+                      else if (val === 'Official Members Only') setAccessLevel('member');
+                      else setAccessLevel('open');
+                    }}
                     className="w-full rounded-xl border border-gray-200 bg-[#FAFAFB] px-3 py-2 text-[13px] focus:border-[#1D63ED] focus:outline-none"
                   >
+                    <option>Open Community Meet</option>
+                    <option>Official Members Only</option>
+                    <option>Core Team Only</option>
                     <option>Business Networking</option>
                     <option>Entrepreneurial Development</option>
                     <option>Student Empowerment</option>

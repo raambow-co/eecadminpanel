@@ -55,6 +55,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     () => attendees.filter((a) => a.checkedIn).length,
     [attendees]
   );
+  const officialMembersCount = useMemo(
+    () => members.filter((m) => m.status === 'Active' || m.status === 'Mentor').length,
+    [members]
+  );
+  const guestVisitorsCount = useMemo(
+    () => members.filter((m) => m.status === 'Visitor').length,
+    [members]
+  );
   const pendingMembersCount = useMemo(
     () => members.filter((m) => m.status === 'Pending').length,
     [members]
@@ -140,14 +148,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           className="card-surface rounded-2xl p-4 sm:p-5 text-left hover:border-gray-300 active:scale-[0.99] transition-all cursor-pointer"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11.5px] sm:text-[12.5px] font-semibold text-[#6B7280] leading-tight">Total Members</span>
+            <span className="text-[11.5px] sm:text-[12.5px] font-semibold text-[#6B7280] leading-tight">Official EEC Members</span>
             <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 text-[#1D63ED] flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
             </span>
           </div>
-          <div className="mt-2.5 sm:mt-3 text-[24px] sm:text-[30px] font-extrabold text-[#141518] leading-none">{members.length}</div>
-          <div className="mt-1.5 text-[11px] sm:text-[12px] font-semibold text-emerald-600">
-            {pendingMembersCount} pending approval
+          <div className="mt-2.5 sm:mt-3 text-[24px] sm:text-[30px] font-extrabold text-[#141518] leading-none">{officialMembersCount}</div>
+          <div className="mt-1.5 text-[11px] sm:text-[12px] font-semibold text-amber-700">
+            {guestVisitorsCount} guests · {pendingMembersCount} pending
           </div>
         </button>
 
