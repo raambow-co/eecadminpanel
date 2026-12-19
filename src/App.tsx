@@ -253,7 +253,7 @@ export const App: React.FC = () => {
           type: 'Call Booking' as const,
           name: c.name || 'Caller',
           email: c.email || '',
-          companyOrTarget: `${c.slotDay || ''} · ${c.slotTime || ''}`,
+          companyOrTarget: [c.slotDay, c.slotTime].filter(Boolean).join(' · ') || '30-Min Intro Call',
           detail: c.notes || 'Requested 30-Min Intro Call',
           status: c.status || ('Scheduled' as InquiryStatus),
           date: new Date().toISOString().slice(0, 10),
@@ -293,6 +293,16 @@ export const App: React.FC = () => {
       void syncFromFirebase();
     }
   }, [adminUser, syncFromFirebase]);
+
+  const persistInquiryStatus = useCallback((id: string, status: InquiryStatus) => {
+    if (id.startsWith('fb-m-')) {
+      void updateDocumentSafe('membership_inquiries', id.slice(5), { status });
+    } else if (id.startsWith('fb-c-')) {
+      void updateDocumentSafe('call_bookings', id.slice(5), { status });
+    } else if (id.startsWith('fb-b-')) {
+      void updateDocumentSafe('business_inquiries', id.slice(5), { status });
+    }
+  }, []);
 
   const handleLogin = (email: string, name: string) => {
     const session = { email, name };
@@ -591,9 +601,17 @@ export const App: React.FC = () => {
               openPlannerTrigger={planEventTrigger}
               onConsumePlannerTrigger={() => setPlanEventTrigger(false)}
               onCreateEvent={(evt) => {
-                const newId = `evt-${Date.now()}`;
-                setEvents((prev) => [{ id: newId, ...evt }, ...prev]);
-                void addDocumentSafe('events', evt as unknown as Record<string, unknown>);
+                const tempId = `evt-${Date.now()}`;
+                setEvents((prev) => [{ id: tempId, ...evt }, ...prev]);
+                void addDocumentSafe('events', evt as unknown as Record<string, unknown>).then(
+                  (remoteId) => {
+                    if (remoteId) {
+                      setEvents((prev) =>
+                        prev.map((e) => (e.id === tempId ? { ...e, id: remoteId } : e))
+                      );
+                    }
+                  }
+                );
               }}
               onUpdateEvent={(id, updates) => {
                 setEvents((prev) =>
@@ -629,13 +647,7 @@ export const App: React.FC = () => {
                 setInquiries((prev) =>
                   prev.map((i) => (i.id === id ? { ...i, status } : i))
                 );
-                if (id.startsWith('fb-m-')) {
-                  void updateDocumentSafe('membership_inquiries', id.slice(5), { status });
-                } else if (id.startsWith('fb-c-')) {
-                  void updateDocumentSafe('call_bookings', id.slice(5), { status });
-                } else if (id.startsWith('fb-b-')) {
-                  void updateDocumentSafe('business_inquiries', id.slice(5), { status });
-                }
+                persistInquiryStatus(id, status);
               }}
               onConvertToMember={(inq) => {
                 const newMember = {
@@ -656,6 +668,7 @@ export const App: React.FC = () => {
                 setInquiries((prev) =>
                   prev.map((i) => (i.id === inq.id ? { ...i, status: 'Archived' } : i))
                 );
+                persistInquiryStatus(inq.id, 'Archived');
                 setActiveTab('members');
               }}
             />
@@ -675,12 +688,18 @@ export const App: React.FC = () => {
                 void updateDocumentSafe('businesses', id, { featured: nextFeatured });
               }}
               onAddBusiness={(biz) => {
+                const tempId = `brand-${Date.now()}`;
                 const payload = { inquiriesCount: 0, ...biz };
-                setBusinesses((prev) => [
-                  { id: `brand-${Date.now()}`, ...payload },
-                  ...prev,
-                ]);
-                void addDocumentSafe('businesses', payload as unknown as Record<string, unknown>);
+                setBusinesses((prev) => [{ id: tempId, ...payload }, ...prev]);
+                void addDocumentSafe('businesses', payload as unknown as Record<string, unknown>).then(
+                  (remoteId) => {
+                    if (remoteId) {
+                      setBusinesses((prev) =>
+                        prev.map((b) => (b.id === tempId ? { ...b, id: remoteId } : b))
+                      );
+                    }
+                  }
+                );
               }}
             />
           )}
