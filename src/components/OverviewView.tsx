@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Users,
   Calendar,
@@ -50,49 +50,64 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onNavigate,
   onPlanEvent,
 }) => {
-  const newInquiriesCount = inquiries.filter((i) => i.status === 'New').length;
-  const publishedEventsCount = events.filter((e) => e.status === 'Published').length;
-  const checkedInCount = attendees.filter((a) => a.checkedIn).length;
+  const newInquiriesCount = useMemo(
+    () => inquiries.filter((i) => i.status === 'New').length,
+    [inquiries]
+  );
+  const publishedEventsCount = useMemo(
+    () => events.filter((e) => e.status === 'Published').length,
+    [events]
+  );
+  const checkedInCount = useMemo(
+    () => attendees.filter((a) => a.checkedIn).length,
+    [attendees]
+  );
+  const pendingMembersCount = useMemo(
+    () => members.filter((m) => m.status === 'Pending').length,
+    [members]
+  );
 
   // Calculate how members are coming (acquisition channels)
-  const sourceMap = members.reduce<Record<string, number>>((acc, m) => {
-    acc[m.source] = (acc[m.source] || 0) + 1;
-    return acc;
-  }, {});
+  const sourcesList = useMemo(() => {
+    const sourceMap = members.reduce<Record<string, number>>((acc, m) => {
+      acc[m.source] = (acc[m.source] || 0) + 1;
+      return acc;
+    }, {});
 
-  const sourcesList = (Object.keys(SOURCE_COLORS) as AcquisitionSource[])
-    .map((source) => ({
-      source,
-      count: sourceMap[source] || 0,
-      pct: members.length ? Math.round(((sourceMap[source] || 0) / members.length) * 100) : 0,
-      color: SOURCE_COLORS[source],
-    }))
-    .sort((a, b) => b.count - a.count);
+    return (Object.keys(SOURCE_COLORS) as AcquisitionSource[])
+      .map((source) => ({
+        source,
+        count: sourceMap[source] || 0,
+        pct: members.length ? Math.round(((sourceMap[source] || 0) / members.length) * 100) : 0,
+        color: SOURCE_COLORS[source],
+      }))
+      .sort((a, b) => b.count - a.count);
+  }, [members]);
 
   const maxBar = Math.max(...GROWTH_BARS.map((b) => b.count));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {/* Top Hero Banner */}
-      <div className="dark-card-surface rounded-3xl p-6 sm:p-8 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="dark-card-surface rounded-2xl sm:rounded-3xl p-5 sm:p-8 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11.5px] font-semibold text-blue-300">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] sm:text-[11.5px] font-semibold text-blue-300">
             <TrendingUp className="w-3.5 h-3.5" />
             <span>EEC 2.0 Live Ecosystem Pulse</span>
           </span>
-          <h2 className="mt-3 text-[24px] sm:text-[30px] font-extrabold tracking-tight">
+          <h2 className="mt-3 text-[21px] sm:text-[30px] leading-tight font-extrabold tracking-tight">
             Eluru Entrepreneur Club Command Center
           </h2>
-          <p className="mt-1.5 text-[14px] text-gray-300 max-w-2xl">
+          <p className="mt-1.5 text-[13px] sm:text-[14px] text-gray-300 max-w-2xl leading-relaxed">
             Track member acquisition channels, plan upcoming meetups &amp; pitch nights, check in attendees, and manage member business inquiries in one place.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 shrink-0">
           <button
             type="button"
             onClick={onPlanEvent}
-            className="inline-flex items-center gap-2 rounded-full bg-white text-[#141518] hover:bg-gray-100 px-5 py-2.5 text-[13.5px] font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-white text-[#141518] hover:bg-gray-100 active:scale-[0.99] px-5 py-2.5 text-[13.5px] font-bold transition-all cursor-pointer"
           >
             <Calendar className="w-4 h-4 text-[#1D63ED]" />
             <span>Plan New Event</span>
@@ -100,7 +115,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('members')}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white px-4 py-2.5 text-[13.5px] font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 active:scale-[0.99] border border-white/15 text-white px-4 py-2.5 text-[13.5px] font-semibold transition-all cursor-pointer"
           >
             <span>View Members</span>
             <ArrowUpRight className="w-4 h-4" />
@@ -109,37 +124,37 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </div>
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
         <button
           type="button"
           onClick={() => onNavigate('members')}
-          className="card-surface rounded-2xl p-5 text-left hover:border-gray-300 transition-all cursor-pointer"
+          className="card-surface rounded-2xl p-4 sm:p-5 text-left hover:border-gray-300 active:scale-[0.99] transition-all cursor-pointer"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[12.5px] font-semibold text-[#6B7280]">Total Tracked Members</span>
-            <span className="w-9 h-9 rounded-xl bg-blue-50 text-[#1D63ED] flex items-center justify-center">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] sm:text-[12.5px] font-semibold text-[#6B7280] leading-tight">Total Members</span>
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 text-[#1D63ED] flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
             </span>
           </div>
-          <div className="mt-3 text-[30px] font-extrabold text-[#141518]">{members.length}</div>
-          <div className="mt-1 text-[12px] font-semibold text-emerald-600">
-            {members.filter((m) => m.status === 'Pending').length} pending approval
+          <div className="mt-2.5 sm:mt-3 text-[24px] sm:text-[30px] font-extrabold text-[#141518] leading-none">{members.length}</div>
+          <div className="mt-1.5 text-[11px] sm:text-[12px] font-semibold text-emerald-600">
+            {pendingMembersCount} pending approval
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('events')}
-          className="card-surface rounded-2xl p-5 text-left hover:border-gray-300 transition-all cursor-pointer"
+          className="card-surface rounded-2xl p-4 sm:p-5 text-left hover:border-gray-300 active:scale-[0.99] transition-all cursor-pointer"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[12.5px] font-semibold text-[#6B7280]">Planned Events</span>
-            <span className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] sm:text-[12.5px] font-semibold text-[#6B7280] leading-tight">Planned Events</span>
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
               <Calendar className="w-4 h-4" />
             </span>
           </div>
-          <div className="mt-3 text-[30px] font-extrabold text-[#141518]">{events.length}</div>
-          <div className="mt-1 text-[12px] font-semibold text-[#52525B]">
+          <div className="mt-2.5 sm:mt-3 text-[24px] sm:text-[30px] font-extrabold text-[#141518] leading-none">{events.length}</div>
+          <div className="mt-1.5 text-[11px] sm:text-[12px] font-semibold text-[#52525B]">
             {publishedEventsCount} live on website
           </div>
         </button>
@@ -147,42 +162,42 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('events')}
-          className="card-surface rounded-2xl p-5 text-left hover:border-gray-300 transition-all cursor-pointer"
+          className="card-surface rounded-2xl p-4 sm:p-5 text-left hover:border-gray-300 active:scale-[0.99] transition-all cursor-pointer"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[12.5px] font-semibold text-[#6B7280]">Event Registrations</span>
-            <span className="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] sm:text-[12.5px] font-semibold text-[#6B7280] leading-tight">Registrations</span>
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
               <Ticket className="w-4 h-4" />
             </span>
           </div>
-          <div className="mt-3 text-[30px] font-extrabold text-[#141518]">{attendees.length}</div>
-          <div className="mt-1 text-[12px] font-semibold text-emerald-600">
-            {checkedInCount} checked in so far
+          <div className="mt-2.5 sm:mt-3 text-[24px] sm:text-[30px] font-extrabold text-[#141518] leading-none">{attendees.length}</div>
+          <div className="mt-1.5 text-[11px] sm:text-[12px] font-semibold text-emerald-600">
+            {checkedInCount} checked in
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('inquiries')}
-          className="card-surface rounded-2xl p-5 text-left hover:border-gray-300 transition-all cursor-pointer"
+          className="card-surface rounded-2xl p-4 sm:p-5 text-left hover:border-gray-300 active:scale-[0.99] transition-all cursor-pointer"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[12.5px] font-semibold text-[#6B7280]">Inquiries &amp; Call Bookings</span>
-            <span className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] sm:text-[12.5px] font-semibold text-[#6B7280] leading-tight">Inquiries &amp; Calls</span>
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
               <MessageSquare className="w-4 h-4" />
             </span>
           </div>
-          <div className="mt-3 text-[30px] font-extrabold text-[#141518]">{inquiries.length}</div>
-          <div className="mt-1 text-[12px] font-semibold text-rose-600">
-            {newInquiriesCount} new awaiting reply
+          <div className="mt-2.5 sm:mt-3 text-[24px] sm:text-[30px] font-extrabold text-[#141518] leading-none">{inquiries.length}</div>
+          <div className="mt-1.5 text-[11px] sm:text-[12px] font-semibold text-rose-600">
+            {newInquiriesCount} awaiting reply
           </div>
         </button>
       </div>
 
       {/* Middle Analytics Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         {/* How Members Are Coming (Acquisition Channels) */}
-        <div className="lg:col-span-6 card-surface rounded-3xl p-6">
+        <div className="lg:col-span-6 card-surface rounded-2xl sm:rounded-3xl p-5 sm:p-6">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-[17px] font-bold text-[#141518]">
@@ -225,7 +240,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
 
         {/* Community Growth Chart */}
-        <div className="lg:col-span-6 card-surface rounded-3xl p-6 flex flex-col justify-between">
+        <div className="lg:col-span-6 card-surface rounded-2xl sm:rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
           <div>
             <h3 className="text-[17px] font-bold text-[#141518]">
               EEC Ecosystem Growth (6 Months)
@@ -235,7 +250,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </p>
           </div>
 
-          <div className="mt-8 flex items-end justify-between gap-3 h-[190px] pt-4">
+          <div className="mt-6 sm:mt-8 flex items-end justify-between gap-2 sm:gap-3 h-[170px] sm:h-[190px] pt-4">
             {GROWTH_BARS.map((bar) => {
               const heightPct = Math.round((bar.count / maxBar) * 100);
               return (
@@ -256,8 +271,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </div>
 
       {/* Bottom Row: Upcoming Events Snapshot + Latest Inquiries */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 card-surface rounded-3xl p-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+        <div className="lg:col-span-7 card-surface rounded-2xl sm:rounded-3xl p-5 sm:p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-[17px] font-bold text-[#141518]">Upcoming Events</h3>
             <button
@@ -299,7 +314,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-5 card-surface rounded-3xl p-6">
+        <div className="lg:col-span-5 card-surface rounded-2xl sm:rounded-3xl p-5 sm:p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-[17px] font-bold text-[#141518]">Latest Activity</h3>
             <button

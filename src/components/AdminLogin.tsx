@@ -43,8 +43,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] flex items-center justify-center p-4">
-      <div className="w-full max-w-md card-surface rounded-3xl p-7 sm:p-9">
+    <div className="min-h-[100dvh] bg-[#F6F7F9] flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-md card-surface rounded-3xl p-6 sm:p-9">
         <div className="flex items-center justify-between">
           <img
             src="/eec-logo.png"

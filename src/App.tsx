@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import {
   LayoutDashboard,
   Users,
@@ -34,12 +34,33 @@ import {
   InquiryStatus,
   AdminBusiness,
 } from './data/adminData';
-import { AdminLogin } from './components/AdminLogin';
-import { OverviewView } from './components/OverviewView';
-import { MembersView } from './components/MembersView';
-import { EventsView } from './components/EventsView';
-import { InquiriesView } from './components/InquiriesView';
-import { BusinessesView } from './components/BusinessesView';
+const AdminLogin = lazy(() =>
+  import('./components/AdminLogin').then((m) => ({ default: m.AdminLogin }))
+);
+const OverviewView = lazy(() =>
+  import('./components/OverviewView').then((m) => ({ default: m.OverviewView }))
+);
+const MembersView = lazy(() =>
+  import('./components/MembersView').then((m) => ({ default: m.MembersView }))
+);
+const EventsView = lazy(() =>
+  import('./components/EventsView').then((m) => ({ default: m.EventsView }))
+);
+const InquiriesView = lazy(() =>
+  import('./components/InquiriesView').then((m) => ({ default: m.InquiriesView }))
+);
+const BusinessesView = lazy(() =>
+  import('./components/BusinessesView').then((m) => ({ default: m.BusinessesView }))
+);
+
+const ViewFallback: React.FC = () => (
+  <div className="flex items-center justify-center py-20">
+    <div className="flex items-center gap-2.5 rounded-full bg-white border border-gray-200 px-4 py-2 text-[13px] font-semibold text-[#52525B] shadow-sm">
+      <span className="w-2 h-2 rounded-full bg-[#1D63ED] animate-pulse" />
+      <span>Loading view...</span>
+    </div>
+  </div>
+);
 
 type AdminTab = 'overview' | 'members' | 'events' | 'inquiries' | 'businesses';
 
@@ -66,7 +87,7 @@ export const App: React.FC = () => {
   const [inquiries, setInquiries] = useState<InquiryRecord[]>(INITIAL_INQUIRIES);
   const [businesses, setBusinesses] = useState<AdminBusiness[]>(INITIAL_BUSINESSES);
 
-  const syncFromFirebase = async () => {
+  const syncFromFirebase = useCallback(async () => {
     setSyncing(true);
     try {
       const [remoteMembers, remoteRegs, remoteMembership, remoteCalls, remoteBizInq] =
@@ -197,13 +218,13 @@ export const App: React.FC = () => {
     } finally {
       setSyncing(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (adminUser) {
       void syncFromFirebase();
     }
-  }, [adminUser]);
+  }, [adminUser, syncFromFirebase]);
 
   const handleLogin = (email: string, name: string) => {
     const session = { email, name };
@@ -225,22 +246,37 @@ export const App: React.FC = () => {
     }
   };
 
-  if (!adminUser) {
-    return <AdminLogin onSuccess={handleLogin} />;
-  }
+  const newInquiriesCount = useMemo(
+    () => inquiries.filter((i) => i.status === 'New').length,
+    [inquiries]
+  );
 
-  const navItems: { id: AdminTab; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: 'members', label: 'Members CRM', icon: <Users className="w-4 h-4" />, badge: members.length },
-    { id: 'events', label: 'Event Planner', icon: <Calendar className="w-4 h-4" />, badge: events.length },
-    {
-      id: 'inquiries',
-      label: 'Inquiries & Calls',
-      icon: <MessageSquare className="w-4 h-4" />,
-      badge: inquiries.filter((i) => i.status === 'New').length || undefined,
-    },
-    { id: 'businesses', label: 'Businesses', icon: <Building2 className="w-4 h-4" />, badge: businesses.length },
-  ];
+  const navItems = useMemo<
+    { id: AdminTab; label: string; shortLabel: string; icon: React.ReactNode; badge?: number }[]
+  >(
+    () => [
+      { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
+      { id: 'members', label: 'Members CRM', shortLabel: 'Members', icon: <Users className="w-4 h-4" />, badge: members.length },
+      { id: 'events', label: 'Event Planner', shortLabel: 'Events', icon: <Calendar className="w-4 h-4" />, badge: events.length },
+      {
+        id: 'inquiries',
+        label: 'Inquiries & Calls',
+        shortLabel: 'Inquiries',
+        icon: <MessageSquare className="w-4 h-4" />,
+        badge: newInquiriesCount || undefined,
+      },
+      { id: 'businesses', label: 'Businesses', shortLabel: 'Brands', icon: <Building2 className="w-4 h-4" />, badge: businesses.length },
+    ],
+    [members.length, events.length, newInquiriesCount, businesses.length]
+  );
+
+  if (!adminUser) {
+    return (
+      <Suspense fallback={<div className="min-h-[100dvh] bg-[#F6F7F9]" />}>
+        <AdminLogin onSuccess={handleLogin} />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-[#F6F7F9]">
@@ -326,40 +362,49 @@ export const App: React.FC = () => {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-gray-200/80 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-200/80 px-3.5 sm:px-8 py-3 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen((p) => !p)}
-              className="lg:hidden p-2 rounded-xl border border-gray-200 text-gray-700 cursor-pointer"
+              className="lg:hidden p-2 rounded-xl border border-gray-200 bg-[#FAFAFB] text-gray-700 cursor-pointer shrink-0 active:scale-95 transition-transform"
               aria-label="Toggle menu"
             >
               {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span className="text-[12.5px] font-semibold text-[#374151]">
-                Firebase Project: <strong className="text-[#141518]">eec-web-9dc10</strong>
+            <img
+              src="/eec-logo.png"
+              alt="EEC Admin"
+              className="h-8 w-auto object-contain lg:hidden shrink-0"
+            />
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              <span className="text-[12px] sm:text-[12.5px] font-semibold text-[#374151] truncate">
+                <span className="sm:hidden">EEC Live</span>
+                <span className="hidden sm:inline">
+                  Firebase Project: <strong className="text-[#141518]">eec-web-9dc10</strong>
+                </span>
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => void syncFromFirebase()}
               disabled={syncing}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#FAFAFB] hover:bg-gray-100 border border-gray-200 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#374151] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#FAFAFB] hover:bg-gray-100 active:scale-95 border border-gray-200 px-3 sm:px-3.5 py-1.5 text-[12px] sm:text-[12.5px] font-semibold text-[#374151] cursor-pointer transition-all"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-              <span>{syncing ? 'Syncing...' : 'Sync Live Data'}</span>
+              <span className="sm:hidden">{syncing ? 'Syncing...' : 'Sync'}</span>
+              <span className="hidden sm:inline">{syncing ? 'Syncing...' : 'Sync Live Data'}</span>
             </button>
           </div>
         </header>
 
         {/* Mobile Nav Drawer */}
         {mobileNavOpen && (
-          <div className="lg:hidden bg-white border-b border-gray-200 p-3 space-y-1">
+          <div className="lg:hidden bg-white border-b border-gray-200 p-3.5 space-y-1.5 shadow-lg">
             {navItems.map((item) => (
               <button
                 key={item.id}
@@ -369,20 +414,60 @@ export const App: React.FC = () => {
                   setMobileNavOpen(false);
                 }}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] font-semibold ${
-                  activeTab === item.id ? 'bg-[#141518] text-white' : 'text-[#4B5563]'
+                  activeTab === item.id ? 'bg-[#141518] text-white' : 'text-[#4B5563] hover:bg-gray-50'
                 }`}
               >
                 <span className="inline-flex items-center gap-2.5">
                   {item.icon}
                   <span>{item.label}</span>
                 </span>
+                {item.badge !== undefined && (
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                      activeTab === item.id ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
               </button>
             ))}
+
+            <div className="pt-2.5 mt-2.5 border-t border-gray-100 space-y-2.5">
+              <a
+                href="https://eec-web-9dc10.web.app"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#FAFAFB] border border-gray-200/80 text-[13px] font-semibold text-[#374151]"
+              >
+                <span>Live EEC Website</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <div className="flex items-center justify-between px-2 py-1">
+                <div className="min-w-0">
+                  <div className="text-[13px] font-bold text-[#141518] truncate">
+                    {adminUser.name}
+                  </div>
+                  <div className="text-[11.5px] text-[#6B7280] truncate">
+                    {adminUser.email}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign out</span>
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
         {/* Active View */}
-        <main className="flex-1 p-4 sm:p-8 max-w-[1400px] w-full mx-auto">
+        <main className="flex-1 p-3.5 sm:p-8 pb-24 lg:pb-8 max-w-[1400px] w-full mx-auto">
+          <Suspense fallback={<ViewFallback />}>
           {activeTab === 'overview' && (
             <OverviewView
               members={members}
@@ -526,7 +611,47 @@ export const App: React.FC = () => {
               }}
             />
           )}
+          </Suspense>
         </main>
+
+        {/* Mobile Bottom Tab Bar */}
+        <nav
+          aria-label="Mobile navigation"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-gray-200/90 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-[0_-4px_20px_rgba(17,24,39,0.06)]"
+        >
+          {navItems.map((item) => {
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setMobileNavOpen(false);
+                }}
+                className={`relative flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 rounded-2xl min-w-[60px] transition-colors cursor-pointer ${
+                  active ? 'text-[#141518]' : 'text-[#6B7280]'
+                }`}
+              >
+                <span
+                  className={`p-1.5 rounded-xl transition-colors ${
+                    active ? 'bg-[#141518] text-white' : 'bg-transparent'
+                  }`}
+                >
+                  {item.icon}
+                </span>
+                <span className={`text-[10.5px] leading-tight ${active ? 'font-bold' : 'font-medium'}`}>
+                  {item.shortLabel}
+                </span>
+                {item.id === 'inquiries' && item.badge !== undefined && (
+                  <span className="absolute top-1 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9.5px] font-bold flex items-center justify-center">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
       </div>
     </div>
   );

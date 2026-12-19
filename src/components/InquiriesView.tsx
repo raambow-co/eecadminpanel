@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { InquiryRecord, InquiryStatus } from '../data/adminData';
 import { UserPlus } from 'lucide-react';
 
@@ -23,30 +23,30 @@ export const InquiriesView: React.FC<InquiriesViewProps> = ({
 }) => {
   const [typeFilter, setTypeFilter] = useState<'All' | InquiryRecord['type']>('All');
 
-  const filtered =
-    typeFilter === 'All'
-      ? inquiries
-      : inquiries.filter((i) => i.type === typeFilter);
+  const filtered = useMemo(
+    () => (typeFilter === 'All' ? inquiries : inquiries.filter((i) => i.type === typeFilter)),
+    [inquiries, typeFilter]
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3.5 sm:gap-4">
         <div>
-          <h2 className="text-[24px] font-extrabold text-[#141518]">
+          <h2 className="text-[21px] sm:text-[24px] font-extrabold text-[#141518]">
             Inquiries &amp; Call Bookings
           </h2>
-          <p className="text-[13.5px] text-[#52525B]">
+          <p className="text-[13px] sm:text-[13.5px] text-[#52525B]">
             Review membership requests, 30-min intro call bookings, and business card leads from the live website.
           </p>
         </div>
 
-        <div className="inline-flex flex-wrap items-center gap-1 rounded-full bg-white border border-gray-200 p-1">
+        <div className="flex items-center gap-1 rounded-full bg-white border border-gray-200 p-1 overflow-x-auto no-scrollbar max-w-full">
           {TYPES.map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setTypeFilter(t)}
-              className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                 typeFilter === t
                   ? 'bg-[#141518] text-white'
                   : 'text-[#52525B] hover:text-[#111827]'
@@ -58,32 +58,32 @@ export const InquiriesView: React.FC<InquiriesViewProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4">
+      <div className="grid grid-cols-1 gap-3.5 sm:gap-4">
         {filtered.map((inq) => (
           <div
             key={inq.id}
-            className="card-surface rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+            className="card-surface rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4"
           >
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1D63ED]">
                   {inq.type}
                 </span>
                 <span className="text-[12px] text-[#6B7280]">{inq.date}</span>
-                <span className="text-[12px] font-semibold text-[#374151]">
+                <span className="text-[12px] font-semibold text-[#374151] break-words">
                   · {inq.companyOrTarget}
                 </span>
               </div>
-              <h3 className="text-[17px] font-bold text-[#141518]">
+              <h3 className="text-[16px] sm:text-[17px] font-bold text-[#141518] break-words">
                 {inq.name}{' '}
-                <span className="text-[13px] font-medium text-[#6B7280]">
+                <span className="text-[12.5px] sm:text-[13px] font-medium text-[#6B7280] break-all">
                   ({inq.email})
                 </span>
               </h3>
-              <p className="text-[13.5px] text-[#4B5563]">{inq.detail}</p>
+              <p className="text-[13px] sm:text-[13.5px] text-[#4B5563] break-words">{inq.detail}</p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-gray-100">
               <select
                 value={inq.status}
                 onChange={(e) => onUpdateStatus(inq.id, e.target.value as InquiryStatus)}

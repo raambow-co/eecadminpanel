@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Plus,
   Calendar,
@@ -145,14 +145,27 @@ export const EventsView: React.FC<EventsViewProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const attendeesByEvent = useMemo(() => {
+    const map = new Map<string, EventAttendee[]>();
+    for (const att of attendees) {
+      const list = map.get(att.eventId);
+      if (list) {
+        list.push(att);
+      } else {
+        map.set(att.eventId, [att]);
+      }
+    }
+    return map;
+  }, [attendees]);
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
         <div>
-          <h2 className="text-[24px] font-extrabold text-[#141518]">
+          <h2 className="text-[21px] sm:text-[24px] font-extrabold text-[#141518]">
             Upcoming Events Planner
           </h2>
-          <p className="text-[13.5px] text-[#52525B]">
+          <p className="text-[13px] sm:text-[13.5px] text-[#52525B]">
             Plan meetups, pitch nights &amp; workshops, set agendas, and check in registered attendees.
           </p>
         </div>
@@ -160,7 +173,7 @@ export const EventsView: React.FC<EventsViewProps> = ({
         <button
           type="button"
           onClick={openNewPlanner}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#141518] hover:bg-[#1F2127] text-white px-5 py-2.5 text-[13.5px] font-semibold cursor-pointer self-start sm:self-auto"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-[#141518] hover:bg-[#1F2127] text-white px-5 py-2.5 text-[13.5px] font-semibold cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Plan New Event</span>
@@ -168,14 +181,14 @@ export const EventsView: React.FC<EventsViewProps> = ({
       </div>
 
       {/* Events Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
         {events.map((evt) => {
-          const evtAttendees = attendees.filter((a) => a.eventId === evt.id);
+          const evtAttendees = attendeesByEvent.get(evt.id) || [];
           const checkedCount = evtAttendees.filter((a) => a.checkedIn).length;
           const fillPct = Math.min(100, Math.round((evtAttendees.length / Math.max(1, evt.capacity)) * 100));
 
           return (
-            <div key={evt.id} className="card-surface rounded-3xl p-6 flex flex-col justify-between">
+            <div key={evt.id} className="card-surface rounded-2xl sm:rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-blue-50 text-[#1D63ED]">
@@ -285,11 +298,11 @@ export const EventsView: React.FC<EventsViewProps> = ({
       {/* Create / Edit Event Modal */}
       {plannerOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-sm p-0 sm:p-4"
           onClick={() => setPlannerOpen(false)}
         >
           <div
-            className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white border border-gray-200 p-6 sm:p-7 shadow-2xl"
+            className="relative w-full max-w-xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white border border-gray-200 p-5 sm:p-7 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -452,11 +465,11 @@ export const EventsView: React.FC<EventsViewProps> = ({
       {/* Attendee Roster & Check-in Modal */}
       {rosterEvent && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-sm p-0 sm:p-4"
           onClick={() => setRosterEvent(null)}
         >
           <div
-            className="relative w-full max-w-2xl rounded-3xl bg-white border border-gray-200 p-6 sm:p-7 shadow-2xl"
+            className="relative w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white border border-gray-200 p-5 sm:p-7 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -492,36 +505,34 @@ export const EventsView: React.FC<EventsViewProps> = ({
             </div>
 
             <div className="mt-5 max-h-[340px] overflow-y-auto divide-y divide-gray-100 border border-gray-200/80 rounded-2xl">
-              {attendees
-                .filter((a) => a.eventId === rosterEvent.id)
-                .map((att) => (
-                  <div
-                    key={att.id}
-                    className="p-4 flex items-center justify-between gap-3 hover:bg-[#FAFAFB]"
-                  >
-                    <div>
-                      <div className="font-bold text-[14px] text-[#141518]">
-                        {att.name}
-                      </div>
-                      <div className="text-[12px] text-[#6B7280]">
-                        {att.email} · {att.source}
-                      </div>
+              {(attendeesByEvent.get(rosterEvent.id) || []).map((att) => (
+                <div
+                  key={att.id}
+                  className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAFAFB]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold text-[14px] text-[#141518] truncate">
+                      {att.name}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onToggleCheckIn(att.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer transition-colors ${
-                        att.checkedIn
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-gray-100 hover:bg-gray-200 text-[#374151]'
-                      }`}
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>{att.checkedIn ? 'Checked In' : 'Check In'}</span>
-                    </button>
+                    <div className="text-[12px] text-[#6B7280] truncate">
+                      {att.email} · {att.source}
+                    </div>
                   </div>
-                ))}
-              {attendees.filter((a) => a.eventId === rosterEvent.id).length === 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleCheckIn(att.id)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer transition-colors ${
+                      att.checkedIn
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-gray-100 hover:bg-gray-200 text-[#374151]'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{att.checkedIn ? 'Checked In' : 'Check In'}</span>
+                  </button>
+                </div>
+              ))}
+              {(attendeesByEvent.get(rosterEvent.id) || []).length === 0 && (
                 <div className="p-8 text-center text-[13.5px] text-[#6B7280]">
                   No registrations for this event yet.
                 </div>

@@ -40,13 +40,13 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
         <div>
-          <h2 className="text-[24px] font-extrabold text-[#141518]">
+          <h2 className="text-[21px] sm:text-[24px] font-extrabold text-[#141518]">
             Member Business Directory
           </h2>
-          <p className="text-[13.5px] text-[#52525B]">
+          <p className="text-[13px] sm:text-[13.5px] text-[#52525B]">
             Manage the digital business cards showcased on the EEC website.
           </p>
         </div>
@@ -54,22 +54,24 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
         <button
           type="button"
           onClick={() => setAddOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#141518] hover:bg-[#1F2127] text-white px-5 py-2.5 text-[13.5px] font-semibold cursor-pointer self-start sm:self-auto"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-[#141518] hover:bg-[#1F2127] text-white px-5 py-2.5 text-[13.5px] font-semibold cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Add Business Card</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
         {businesses.map((biz) => (
-          <div key={biz.id} className="card-surface rounded-3xl p-6 flex flex-col justify-between">
+          <div key={biz.id} className="card-surface rounded-2xl sm:rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between gap-3">
-                <div className="w-14 h-14 rounded-2xl bg-[#FAFAFB] border border-gray-200 p-2 flex items-center justify-center">
+                <div className="w-14 h-14 rounded-2xl bg-[#FAFAFB] border border-gray-200 p-2 flex items-center justify-center shrink-0">
                   <img
                     src={biz.logo}
                     alt={biz.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-contain"
                   />
                 </div>
@@ -95,13 +97,13 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
               </p>
 
               <div className="mt-4 pt-4 border-t border-gray-100 space-y-1.5 text-[13px] text-[#4B5563]">
-                <div className="flex items-center gap-2">
-                  <Phone className="w-3.5 h-3.5 text-gray-400" />
-                  <span>{biz.phone}</span>
+                <div className="flex items-center gap-2 min-w-0">
+                  <Phone className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                  <span className="truncate">{biz.phone}</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Mail className="w-3.5 h-3.5 text-gray-400" />
-                  <span>{biz.email}</span>
+                <div className="flex items-center gap-2 min-w-0">
+                  <Mail className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                  <span className="truncate">{biz.email}</span>
                 </div>
               </div>
             </div>
@@ -116,11 +118,11 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
 
       {addOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-sm p-0 sm:p-4"
           onClick={() => setAddOpen(false)}
         >
           <div
-            className="relative w-full max-w-md rounded-3xl bg-white border border-gray-200 p-6 sm:p-7 shadow-2xl"
+            className="relative w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white border border-gray-200 p-5 sm:p-7 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
