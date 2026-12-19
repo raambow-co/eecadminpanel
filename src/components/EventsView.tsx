@@ -293,6 +293,11 @@ export const EventsView: React.FC<EventsViewProps> = ({
             </div>
           );
         })}
+        {events.length === 0 && (
+          <div className="lg:col-span-2 card-surface rounded-2xl sm:rounded-3xl p-10 text-center text-[13.5px] text-[#6B7280]">
+            No events planned yet. Click &ldquo;Plan New Event&rdquo; to create your first event.
+          </div>
+        )}
       </div>
 
       {/* Create / Edit Event Modal */}

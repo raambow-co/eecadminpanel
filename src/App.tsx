@@ -21,11 +21,6 @@ import {
   deleteDocumentSafe,
 } from './lib/firebase';
 import {
-  INITIAL_MEMBERS,
-  INITIAL_EVENTS,
-  INITIAL_ATTENDEES,
-  INITIAL_INQUIRIES,
-  INITIAL_BUSINESSES,
   MemberRecord,
   MemberStatus,
   AdminEvent,
@@ -33,6 +28,7 @@ import {
   InquiryRecord,
   InquiryStatus,
   AdminBusiness,
+  EventStatus,
 } from './data/adminData';
 const AdminLogin = lazy(() =>
   import('./components/AdminLogin').then((m) => ({ default: m.AdminLogin }))
@@ -81,62 +77,94 @@ export const App: React.FC = () => {
   const [planEventTrigger, setPlanEventTrigger] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
-  const [members, setMembers] = useState<MemberRecord[]>(INITIAL_MEMBERS);
-  const [events, setEvents] = useState<AdminEvent[]>(INITIAL_EVENTS);
-  const [attendees, setAttendees] = useState<EventAttendee[]>(INITIAL_ATTENDEES);
-  const [inquiries, setInquiries] = useState<InquiryRecord[]>(INITIAL_INQUIRIES);
-  const [businesses, setBusinesses] = useState<AdminBusiness[]>(INITIAL_BUSINESSES);
+  const [members, setMembers] = useState<MemberRecord[]>([]);
+  const [events, setEvents] = useState<AdminEvent[]>([]);
+  const [attendees, setAttendees] = useState<EventAttendee[]>([]);
+  const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);
+  const [businesses, setBusinesses] = useState<AdminBusiness[]>([]);
 
   const syncFromFirebase = useCallback(async () => {
     setSyncing(true);
     try {
-      const [remoteMembers, remoteRegs, remoteMembership, remoteCalls, remoteBizInq] =
-        await Promise.all([
-          fetchCollectionSafe<{
-            name?: string;
-            email?: string;
-            phone?: string;
-            company?: string;
-            role?: string;
-            source?: string;
-            status?: MemberStatus;
-            joinedDate?: string;
-            eventsAttended?: number;
-            notes?: string;
-          }>('members'),
-          fetchCollectionSafe<{
-            email?: string;
-            name?: string;
-            phone?: string;
-            eventId?: string;
-            eventTitle?: string;
-            checkedIn?: boolean;
-          }>('event_registrations'),
-          fetchCollectionSafe<{
-            name?: string;
-            email?: string;
-            company?: string;
-            budget?: string;
-            message?: string;
-            type?: string;
-          }>('membership_inquiries'),
-          fetchCollectionSafe<{
-            name?: string;
-            email?: string;
-            notes?: string;
-            slotDay?: string;
-            slotTime?: string;
-          }>('call_bookings'),
-          fetchCollectionSafe<{
-            businessName?: string;
-            name?: string;
-            email?: string;
-            message?: string;
-          }>('business_inquiries'),
-        ]);
+      const [
+        remoteMembers,
+        remoteEvents,
+        remoteRegs,
+        remoteMembership,
+        remoteCalls,
+        remoteBizInq,
+        remoteBusinesses,
+      ] = await Promise.all([
+        fetchCollectionSafe<{
+          name?: string;
+          email?: string;
+          phone?: string;
+          company?: string;
+          role?: string;
+          source?: string;
+          status?: MemberStatus;
+          joinedDate?: string;
+          eventsAttended?: number;
+          notes?: string;
+        }>('members'),
+        fetchCollectionSafe<{
+          title?: string;
+          category?: string;
+          date?: string;
+          time?: string;
+          venue?: string;
+          capacity?: number;
+          speaker?: string;
+          status?: EventStatus;
+          description?: string;
+          agenda?: string[];
+        }>('events'),
+        fetchCollectionSafe<{
+          email?: string;
+          name?: string;
+          phone?: string;
+          eventId?: string;
+          eventTitle?: string;
+          checkedIn?: boolean;
+        }>('event_registrations'),
+        fetchCollectionSafe<{
+          name?: string;
+          email?: string;
+          company?: string;
+          budget?: string;
+          message?: string;
+          type?: string;
+          status?: InquiryStatus;
+        }>('membership_inquiries'),
+        fetchCollectionSafe<{
+          name?: string;
+          email?: string;
+          notes?: string;
+          slotDay?: string;
+          slotTime?: string;
+          status?: InquiryStatus;
+        }>('call_bookings'),
+        fetchCollectionSafe<{
+          businessName?: string;
+          name?: string;
+          email?: string;
+          message?: string;
+          status?: InquiryStatus;
+        }>('business_inquiries'),
+        fetchCollectionSafe<{
+          name?: string;
+          category?: string;
+          founder?: string;
+          phone?: string;
+          email?: string;
+          logo?: string;
+          featured?: boolean;
+          inquiriesCount?: number;
+        }>('businesses'),
+      ]);
 
-      if (remoteMembers.length > 0) {
-        const mappedMembers: MemberRecord[] = remoteMembers.map((m) => ({
+      setMembers(
+        remoteMembers.map((m) => ({
           id: m.id,
           name: m.name || 'EEC User',
           email: m.email || '',
@@ -148,20 +176,29 @@ export const App: React.FC = () => {
           joinedDate: m.joinedDate || new Date().toISOString().slice(0, 10),
           eventsAttended: m.eventsAttended ?? 0,
           notes: m.notes || '',
-        }));
-        setMembers((prev) => {
-          const remoteEmails = new Set(mappedMembers.map((rm) => rm.email.toLowerCase()));
-          return [
-            ...mappedMembers,
-            ...prev.filter((p) => !remoteEmails.has(p.email.toLowerCase())),
-          ];
-        });
-      }
+        }))
+      );
 
-      if (remoteRegs.length > 0) {
-        const mappedRegs: EventAttendee[] = remoteRegs.map((r) => ({
+      setEvents(
+        remoteEvents.map((e) => ({
+          id: e.id,
+          title: e.title || 'EEC Event',
+          category: e.category || 'Business Networking',
+          date: e.date || new Date().toISOString().slice(0, 10),
+          time: e.time || '',
+          venue: e.venue || 'Eluru',
+          capacity: e.capacity ?? 40,
+          speaker: e.speaker || 'EEC Leadership',
+          status: e.status || 'Published',
+          description: e.description || '',
+          agenda: Array.isArray(e.agenda) ? e.agenda : [],
+        }))
+      );
+
+      setAttendees(
+        remoteRegs.map((r) => ({
           id: `fb-${r.id}`,
-          eventId: r.eventId || 'evt-networking-mixer',
+          eventId: r.eventId || '',
           eventTitle: r.eventTitle || 'EEC Event',
           name: r.name || 'EEC Member',
           email: r.email || '',
@@ -169,14 +206,10 @@ export const App: React.FC = () => {
           source: 'Direct Website',
           checkedIn: Boolean(r.checkedIn),
           registeredAt: new Date().toISOString().slice(0, 10),
-        }));
-        setAttendees((prev) => {
-          const existingIds = new Set(prev.map((p) => p.id));
-          return [...mappedRegs.filter((m) => !existingIds.has(m.id)), ...prev];
-        });
-      }
+        }))
+      );
 
-      const combinedInq: InquiryRecord[] = [
+      setInquiries([
         ...remoteMembership.map((m) => ({
           id: `fb-m-${m.id}`,
           type: (m.type === 'newsletter' ? 'Newsletter' : 'Membership') as InquiryRecord['type'],
@@ -184,7 +217,7 @@ export const App: React.FC = () => {
           email: m.email || '',
           companyOrTarget: m.company || m.budget || 'EEC Website',
           detail: m.message || 'Subscribed to EEC Meetup Updates',
-          status: 'New' as InquiryStatus,
+          status: m.status || ('New' as InquiryStatus),
           date: new Date().toISOString().slice(0, 10),
         })),
         ...remoteCalls.map((c) => ({
@@ -194,7 +227,7 @@ export const App: React.FC = () => {
           email: c.email || '',
           companyOrTarget: `${c.slotDay || ''} · ${c.slotTime || ''}`,
           detail: c.notes || 'Requested 30-Min Intro Call',
-          status: 'Scheduled' as InquiryStatus,
+          status: c.status || ('Scheduled' as InquiryStatus),
           date: new Date().toISOString().slice(0, 10),
         })),
         ...remoteBizInq.map((b) => ({
@@ -204,17 +237,24 @@ export const App: React.FC = () => {
           email: b.email || '',
           companyOrTarget: b.businessName || 'Member Business',
           detail: b.message || '',
-          status: 'New' as InquiryStatus,
+          status: b.status || ('New' as InquiryStatus),
           date: new Date().toISOString().slice(0, 10),
         })),
-      ];
+      ]);
 
-      if (combinedInq.length > 0) {
-        setInquiries((prev) => {
-          const existingIds = new Set(prev.map((p) => p.id));
-          return [...combinedInq.filter((i) => !existingIds.has(i.id)), ...prev];
-        });
-      }
+      setBusinesses(
+        remoteBusinesses.map((b) => ({
+          id: b.id,
+          name: b.name || 'Member Business',
+          category: b.category || 'Business & Advisory',
+          founder: b.founder || 'EEC Member',
+          phone: b.phone || '',
+          email: b.email || '',
+          logo: b.logo || '/eec-logo.png',
+          featured: b.featured ?? true,
+          inquiriesCount: b.inquiriesCount ?? 0,
+        }))
+      );
     } finally {
       setSyncing(false);
     }
@@ -597,17 +637,22 @@ export const App: React.FC = () => {
             <BusinessesView
               businesses={businesses}
               onToggleFeatured={(id) => {
+                const target = businesses.find((b) => b.id === id);
+                const nextFeatured = target ? !target.featured : true;
                 setBusinesses((prev) =>
                   prev.map((b) =>
-                    b.id === id ? { ...b, featured: !b.featured } : b
+                    b.id === id ? { ...b, featured: nextFeatured } : b
                   )
                 );
+                void updateDocumentSafe('businesses', id, { featured: nextFeatured });
               }}
               onAddBusiness={(biz) => {
+                const payload = { inquiriesCount: 0, ...biz };
                 setBusinesses((prev) => [
-                  { id: `brand-${Date.now()}`, inquiriesCount: 0, ...biz },
+                  { id: `brand-${Date.now()}`, ...payload },
                   ...prev,
                 ]);
+                void addDocumentSafe('businesses', payload as unknown as Record<string, unknown>);
               }}
             />
           )}

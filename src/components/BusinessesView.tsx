@@ -114,6 +114,11 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
             </div>
           </div>
         ))}
+        {businesses.length === 0 && (
+          <div className="md:col-span-2 xl:col-span-3 card-surface rounded-2xl sm:rounded-3xl p-10 text-center text-[13.5px] text-[#6B7280]">
+            No member business cards yet. Click &ldquo;Add Business Card&rdquo; to add one.
+          </div>
+        )}
       </div>
 
       {addOpen && (

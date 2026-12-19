@@ -33,14 +33,7 @@ const SOURCE_COLORS: Record<AcquisitionSource, string> = {
   'Chapter Meetup': '#F59E0B',
 };
 
-const GROWTH_BARS = [
-  { month: 'Jul', count: 24 },
-  { month: 'Aug', count: 42 },
-  { month: 'Sep', count: 68 },
-  { month: 'Oct', count: 95 },
-  { month: 'Nov', count: 126 },
-  { month: 'Dec', count: 158 },
-];
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
   members,
@@ -84,7 +77,23 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       .sort((a, b) => b.count - a.count);
   }, [members]);
 
-  const maxBar = Math.max(...GROWTH_BARS.map((b) => b.count));
+  const growthBars = useMemo(() => {
+    const now = new Date();
+    const buckets: { key: string; month: string; count: number }[] = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      buckets.push({ key, month: MONTH_NAMES[d.getMonth()], count: 0 });
+    }
+    for (const m of members) {
+      const ym = m.joinedDate?.slice(0, 7);
+      const bucket = buckets.find((b) => b.key === ym);
+      if (bucket) bucket.count += 1;
+    }
+    return buckets;
+  }, [members]);
+
+  const maxBar = Math.max(1, ...growthBars.map((b) => b.count));
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -229,7 +238,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   <div
                     className="h-full rounded-full transition-all duration-500"
                     style={{
-                      width: `${Math.max(item.pct, 6)}%`,
+                      width: item.count > 0 ? `${Math.max(item.pct, 6)}%` : '0%',
                       backgroundColor: item.color,
                     }}
                   />
@@ -251,10 +260,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
 
           <div className="mt-6 sm:mt-8 flex items-end justify-between gap-2 sm:gap-3 h-[170px] sm:h-[190px] pt-4">
-            {GROWTH_BARS.map((bar) => {
-              const heightPct = Math.round((bar.count / maxBar) * 100);
+            {growthBars.map((bar) => {
+              const heightPct = bar.count > 0 ? Math.max(8, Math.round((bar.count / maxBar) * 100)) : 0;
               return (
-                <div key={bar.month} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
+                <div key={bar.key} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
                   <span className="text-[11px] font-bold text-[#374151]">{bar.count}</span>
                   <div className="w-full max-w-[44px] bg-gray-100 rounded-t-xl h-full flex items-end overflow-hidden">
                     <div
@@ -311,6 +320,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </div>
               );
             })}
+            {events.length === 0 && (
+              <div className="rounded-2xl bg-[#FAFAFB] border border-gray-200/80 p-6 text-center text-[13px] text-[#6B7280]">
+                No upcoming events planned yet.
+              </div>
+            )}
           </div>
         </div>
 
@@ -345,6 +359,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </div>
               </div>
             ))}
+            {inquiries.length === 0 && (
+              <div className="rounded-2xl bg-[#FAFAFB] border border-gray-200/80 p-6 text-center text-[13px] text-[#6B7280]">
+                No inquiries or activity yet.
+              </div>
+            )}
           </div>
         </div>
       </div>
